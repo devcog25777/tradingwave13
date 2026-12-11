@@ -51,6 +51,7 @@ def market_catalog() -> dict[str, Any]:
     gw = get_gateway()
     return {"instruments": [{"id": i.id, "name": i.name, "short": i.short, "group": i.group, "kind": i.kind, "exchange": i.exchange,
                              "currency": i.currency, "decimals": i.decimals, "feed": bool(gw.chain(i)),
+                             "status": gw.chain(i)[0].data_status.value if gw.chain(i) else "awaiting_feed",
                              "sources": [p.label for p in gw.chain(i)]} for i in catalog().values()],
             "overview": OVERVIEW, "ticker": TICKER_IDS}
 
