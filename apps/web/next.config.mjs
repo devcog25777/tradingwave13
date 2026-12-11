@@ -1,6 +1,6 @@
 /** @type {import('next').NextConfig} */
 const isPages = process.env.PAGES === "1";
-const base = process.env.PAGES_BASE_PATH || "/tradingwave9";
+const base = process.env.PAGES_BASE_PATH || "/tradingwave11";
 
 const nextConfig = {
   reactStrictMode: true,

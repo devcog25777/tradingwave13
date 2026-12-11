@@ -121,7 +121,7 @@ Spec, sources and the research pack for other brokers: [docs/07-broker-integrati
 
 ## Live demo (GitHub Pages)
 
-The web front end is published at **https://algora007.github.io/tradingwave9/**. It is a static build: app pages need a running API, set through the repository variable `NEXT_PUBLIC_API_URL`; without one they show an "API unavailable" banner rather than fake data.
+The web front end is published at **https://devcog777.github.io/tradingwave11/**. It is a static build: app pages need a running API, set through the repository variable `NEXT_PUBLIC_API_URL`; without one they show an "API unavailable" banner rather than fake data.
 
 Diagrams are written in [Mermaid](https://mermaid.js.org/) and render directly on GitHub.
 
