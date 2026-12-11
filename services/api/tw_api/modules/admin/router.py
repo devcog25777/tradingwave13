@@ -1,5 +1,9 @@
-"""Platform admin (role=admin only). Uses a tenancy-bypassing session by design;
-every admin read is itself audited."""
+"""Super-admin console API (Phase 11), role ``admin`` only.
+
+Sub-routers: users, billing, platform (config, flags, settings), system monitoring, security and audit. They use
+a tenancy-bypassing session by design; mutations need an MFA-verified admin session and a reason, and every
+mutation and sensitive read is written to the hash-chained audit log (see ``common.py``).
+"""
 
 from __future__ import annotations
 
@@ -12,32 +16,14 @@ from sqlalchemy.orm import Session
 from ...core.deps import ADMIN, Ctx, get_privileged_session, require
 from ..audit.models import AuditLog
 from ..backtest.models import BacktestRun
-from ..identity.models import Org, OrgMember, User
+from ..identity.models import Org, User
 from ..paper.models import PaperAccount, PaperDeployment
 from ..strategy.models import Strategy
+from . import billing, platform, security, system, users
 
 router = APIRouter(prefix="/admin", tags=["admin"])
-
-
-@router.get("/users")
-def users(ctx: Ctx = Depends(require(ADMIN)), db: Session = Depends(get_privileged_session)) -> list[dict[str, Any]]:
-    rows = db.execute(
-        select(User, OrgMember.role, Org.name)
-        .join(OrgMember, (OrgMember.user_id == User.id) & (OrgMember.org_id == User.default_org_id))
-        .join(Org, Org.id == User.default_org_id)
-        .order_by(User.created_at)
-    ).all()
-    ctx.audit("admin.users_list")
-    ctx.db.commit()
-    return [
-        {
-            "id": str(u.id), "email": u.email, "full_name": u.full_name, "mfa_enrolled": u.mfa_enrolled,
-            "org_id": str(u.default_org_id), "org_name": org_name, "role": "admin" if u.is_platform_admin else role,
-            "is_active": u.is_active, "created_at": u.created_at.isoformat(),
-            "last_login_at": u.last_login_at.isoformat() if u.last_login_at else None,
-        }
-        for u, role, org_name in rows
-    ]
+for _sub in (users.router, billing.router, platform.router, system.router, security.router):
+    router.include_router(_sub)
 
 
 @router.get("/stats")
@@ -55,6 +41,7 @@ def stats(ctx: Ctx = Depends(require(ADMIN)), db: Session = Depends(get_privileg
         "paper_accounts": count(PaperAccount),
         "paper_deployments_running": count(PaperDeployment, PaperDeployment.status == "running"),
         "audit_events": count(AuditLog),
+        "users_suspended": count(User, User.is_active.is_(False)),
         "live_trading_enabled": "false",
         "market_data": "synthetic",
     }
