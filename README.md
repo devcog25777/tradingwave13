@@ -33,8 +33,8 @@ CREATE → BACKTEST → ANALYZE → PAPER TRADE → CONNECT BROKER → DEPLOY �
 | 7 | Live Execution (gated by legal review) | Planned |
 | 8 | WaveAI | **Working build**: 7 agents, permissioned tool registry (reads + confirmed drafts/backtests/paper deployments only), advice/return-claim guardrails, PII-redacted AI audit, per-user/org metering; rule-based when no AI key is configured |
 | 9 | Strategy Marketplace (legal-gated) | Planned |
-| 10 | Subscription & Billing | Planned |
-| 11 | Admin (full) | Planned |
+| 10 | Subscription & Billing | **Working build**: Free / Pro / Elite / Institutional plans (INR + USD), server-side entitlements, trials, prorated upgrades, scheduled downgrades, AutoPay renewals and dunning, GST invoices with per-FY numbering and credit notes, Razorpay adapter with signature-verified idempotent webhooks (offline mock when no keys) |
+| 11 | Admin (full) | **Working build**: users (search, suspend, roles, MFA reset), subscriptions & revenue (MRR, plan mix, maker-checker refunds), broker/API configuration, feature flags and platform settings (live trading locked read-only), system health, security summary and audit search with chain verification; MFA-verified, reasoned and audited |
 | 12 | Hardening & GA | Planned |
 
 Each phase begins only after written client approval of the previous phase.
@@ -55,6 +55,8 @@ Each phase begins only after written client approval of the previous phase.
 | 06 | [Development Roadmap](docs/06-roadmap.md) | Phases 0–12 with deliverables, exit criteria and proposed Phase 1 scope |
 | 07 | [Broker Integration](docs/07-broker-integration.md) | Angel One SmartAPI integration spec (auth, endpoints, rate limits, static IP, error/status mapping, security), conformance suite, research pack for 10 more brokers/venues |
 | 08 | [WaveAI](docs/08-waveai.md) | Agents, gateway, tool registry and permissions, guardrails, PII-redacted audit, metering, evaluation thresholds and open items |
+| 09 | [Subscription & Billing](docs/09-billing.md) | Plans and limits, entitlement service, subscription lifecycle, GST invoicing, Razorpay adapter and webhooks, configuration |
+| 10 | [Super Admin Console](docs/10-admin.md) | Access model, sections and endpoints, feature flags and settings, audited actions, open items |
 
 ### Planned deliverables (later phases)
 
@@ -81,7 +83,7 @@ Each phase begins only after written client approval of the previous phase.
 ```
 .
 ├── apps/web/            # Next.js 15 — public site, user dashboard (/app), admin (/admin)
-├── services/api/        # FastAPI modular monolith (identity, strategy, backtest, paper, brokers, ai, audit, admin)
+├── services/api/        # FastAPI modular monolith (identity, strategy, backtest, paper, brokers, ai, billing, platform, audit, admin)
 ├── libs/wave-core/      # DSL, indicators, deterministic backtest/paper engines, charges, broker adapter SDK
 ├── docs/                # PRD, SRS, architecture, data model, compliance matrix, roadmap
 ├── docker-compose.yml   # local stack: Postgres/Timescale, Redis, API, web
@@ -105,7 +107,7 @@ cd services/api && uvicorn tw_api.asgi:app --reload      # :8000, SQLite dev DB
 cd apps/web && npm ci && npm run dev                     # :3000
 ```
 
-Tests: `pytest` in `libs/wave-core` (163 + 1 skipped, incl. the broker conformance suite run against MockBroker and Angel One) and `services/api` (190 tests: end-to-end API, broker linking against a fake SmartAPI, and the WaveAI security, red-team/evaluation and tool-permission suites). No test touches the network.
+Tests: `pytest` in `libs/wave-core` (163 + 1 skipped, incl. the broker conformance suite run against MockBroker and Angel One) and `services/api` (267 tests: end-to-end API, broker linking against a fake SmartAPI, the WaveAI security, red-team/evaluation and tool-permission suites, billing lifecycle / GST / Razorpay adapter, and the admin console). No test touches the network.
 
 ## Broker linking (Phase 6, read-only)
 
@@ -118,6 +120,16 @@ Angel One (SmartAPI) is the launch broker. On **Brokers** a user links their acc
 | `BROKER_CLIENT_PUBLIC_IP` / `BROKER_CLIENT_LOCAL_IP` / `BROKER_MAC_ADDRESS` | `127.0.0.1` / `127.0.0.1` / `02:00:00:00:00:01` | SmartAPI identity headers; the public IP must be the static IP registered with Angel One before any order egress |
 
 Spec, sources and the research pack for other brokers: [docs/07-broker-integration.md](docs/07-broker-integration.md).
+
+## Plans and billing (Phase 10)
+
+Plans are Free, Pro (₹999/month), Elite (₹2,499/month) and Institutional (₹14,999/month, sales-led), plus 18% GST; yearly billing costs ten months; Pro and Elite have a 14-day trial. Limits on saved strategies, backtests per day, running paper deployments, WaveAI requests per day and linked broker accounts are enforced server-side and answer `402` with an upgrade hint, which the web app shows as an upsell card. Public pricing is at `/pricing`; owners manage the plan, billing details (GSTIN, place of supply) and invoices at `/app/billing`.
+
+Payments go through a provider adapter. With `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` set (test keys `rzp_test_…`), checkout uses Razorpay and webhooks arrive at `POST /api/v1/billing/webhooks/razorpay`; without keys an offline mock provider is used (development, CI and the demo API) and the checkout dialog says so. Production refuses the mock. Details: [docs/09-billing.md](docs/09-billing.md).
+
+## Super admin console (Phase 11)
+
+`/admin` covers users, subscriptions and revenue, broker and API configuration, feature flags and platform settings, system health, and security and audit. Changes need an MFA-verified admin session and a reason, and each is written to the audit chain with before/after; refunds above ₹10,000 need a second admin. The live-trading switch is shown but locked. Details: [docs/10-admin.md](docs/10-admin.md).
 
 ## Live demo (GitHub Pages)
 

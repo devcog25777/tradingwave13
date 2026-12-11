@@ -131,11 +131,15 @@ Phases 8, 10 and 11 can run in parallel with execution work once the platform fo
 
 ## Phase 10 — Subscription & Billing
 
+> **Status (2026-12-11): working build.** Done: plans as data (Free, Pro, Elite, Institutional; INR and USD), entitlement service with live usage counts, 60 s plan cache and advisory-locked checks, enforced on strategies, backtests/day, paper deployments, WaveAI requests and broker accounts (402 with upgrade hint and web upsell states); subscription lifecycle (trial once per workspace, checkout, AutoPay renewals, past-due grace, dunning to Free, cancel/resume, prorated upgrades, scheduled downgrades, account credit); GST invoices (CGST+SGST / IGST / export under LUT, SAC 997331, GSTIN validation, gapless per-FY numbering, credit notes for refunds); Razorpay adapter (orders, checkout signature, recurring debits on saved tokens, refunds) behind a provider contract with an offline mock; signature-verified idempotent webhooks; billing events in the audit chain; Alembic 0004; `/pricing` and `/app/billing`. Open exit criteria: end-to-end run in Razorpay test mode with a merchant account incl. UPI AutoPay mandate registration and pre-debit notifications, tax advisor review of invoice format and SAC, client sign-off on prices and limits (PRD Q4). Design: [09 — Billing](09-billing.md).
+
 | Deliverables | Exit criteria |
 |---|---|
 | Plans/entitlements service, payment aggregator integration (UPI AutoPay, cards, netbanking), GST invoicing, dunning | End-to-end test of sign-up → pay → invoice → upgrade → cancel; tax advisor review of invoice format |
 
 ## Phase 11 — Admin (full)
+
+> **Status (2026-12-11): working build.** Done: RBAC-protected console with MFA-verified sessions and a mandatory reason for every change, each audited with before/after; users (search, detail, suspend/reactivate, role change incl. platform admin with last-admin / only-owner protection, MFA reset); subscriptions and billing (MRR/ARR, plan mix, collections, GST, churn, invoices, provider refunds with maker-checker above a configurable threshold, billing cycle, webhook log); broker and API configuration without secrets; feature flags and platform settings with live trading and marketplace locked; system health and job counters; security summary, audit search and chain verification. Open exit criteria: maker-checker for kill-switch release, risk overrides and impersonation (with Phase 7), algo registry and marketplace moderation (Phases 7 and 9), server-side 15-minute admin idle timeout, separate admin domain with SSO and IP allow-list, admin pen test. Design: [10 — Admin](10-admin.md).
 
 | Deliverables | Exit criteria |
 |---|---|
