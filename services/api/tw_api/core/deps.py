@@ -32,6 +32,7 @@ class Ctx:
     org_id: uuid.UUID
     role: str
     ip: str | None
+    mfa: bool = False
 
     @property
     def is_admin(self) -> bool:
@@ -92,7 +93,10 @@ def get_ctx(
     if member is None:
         raise _unauthorized("no membership in this organisation")
     role = "admin" if user.is_platform_admin else member.role
-    return Ctx(db=db, user_id=user.id, email=user.email, org_id=org_id, role=role, ip=client_ip(request))
+    if claims.get("role") == "admin" and role != "admin":
+        raise _unauthorized("admin role revoked; sign in again")
+    return Ctx(db=db, user_id=user.id, email=user.email, org_id=org_id, role=role, ip=client_ip(request),
+               mfa="mfa" in (claims.get("amr") or []))
 
 
 def require(roles: frozenset[str]) -> Callable[[Ctx], Ctx]:
@@ -102,6 +106,16 @@ def require(roles: frozenset[str]) -> Callable[[Ctx], Ctx]:
         return ctx
 
     return dep
+
+
+def require_admin_mfa(ctx: Ctx = Depends(require(ADMIN))) -> Ctx:
+    """Admin mutations: platform admin whose current session was verified with a second factor (PRD M20 AC1)."""
+    from .config import get_settings
+
+    if get_settings().admin_require_mfa and not ctx.mfa:
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This admin action needs an MFA-verified session. "
+                                                       "Enable MFA in Settings and sign in again.")
+    return ctx
 
 
 def optional_ctx(

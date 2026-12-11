@@ -15,6 +15,7 @@ from wave_core.validator import validate_dsl
 
 from ...core.db import utcnow
 from ...core.deps import READ, WRITE, Ctx, require
+from ..billing.entitlements import entitled
 from .models import Strategy, StrategyVersion
 
 router = APIRouter(prefix="/strategies", tags=["strategy"])
@@ -114,7 +115,7 @@ def list_strategies(
 
 
 @router.post("", status_code=201)
-def create_strategy(body: StrategyIn, ctx: Ctx = Depends(require(WRITE))) -> dict[str, Any]:
+def create_strategy(body: StrategyIn, ctx: Ctx = Depends(entitled("strategies"))) -> dict[str, Any]:
     dsl = _validated(body.dsl)
     s = Strategy(name=(body.name or dsl["name"]).strip(), folder=body.folder, tags=sorted(set(body.tags)),
                  latest_version=1, created_by=ctx.user_id)
@@ -167,7 +168,7 @@ def delete_strategy(strategy_id: uuid.UUID, ctx: Ctx = Depends(require(WRITE))) 
 
 
 @router.post("/{strategy_id}/duplicate", status_code=201)
-def duplicate(strategy_id: uuid.UUID, ctx: Ctx = Depends(require(WRITE))) -> dict[str, Any]:
+def duplicate(strategy_id: uuid.UUID, ctx: Ctx = Depends(entitled("strategies"))) -> dict[str, Any]:
     src = get_strategy(ctx, strategy_id)
     sv = latest_version(ctx, src)
     s = Strategy(name=f"{src.name} (copy)"[:200], folder=src.folder, tags=list(src.tags or []), latest_version=1,

@@ -19,7 +19,8 @@ from wave_core.synthetic import SESSION_MINUTES, trading_days
 from wave_core.validator import validate_dsl
 
 from ...core.config import get_settings
-from ...core.deps import READ, WRITE, Ctx, require
+from ...core.deps import READ, Ctx, require
+from ..billing.entitlements import entitled
 from ..market_data.router import now_ist
 from ..strategy.router import get_strategy, latest_version
 from . import orchestrator
@@ -79,7 +80,7 @@ def _full(r: BacktestRun) -> dict[str, Any]:
 
 
 @router.post("", status_code=201)
-def create_backtest(body: BacktestIn, ctx: Ctx = Depends(require(WRITE))) -> dict[str, Any]:
+def create_backtest(body: BacktestIn, ctx: Ctx = Depends(entitled("backtests_per_day"))) -> dict[str, Any]:
     s = get_strategy(ctx, body.strategy_id)
     v = latest_version(ctx, s)
     dsl_dict = dict(v.dsl)

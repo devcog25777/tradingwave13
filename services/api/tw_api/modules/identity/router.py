@@ -27,6 +27,7 @@ from ...core.security import (
     verify_totp,
 )
 from ..audit.service import append
+from ..platform import flags
 from .models import MfaFactor, Org, OrgMember, User
 
 router = APIRouter(prefix="/auth", tags=["identity"])
@@ -73,10 +74,11 @@ def user_public(user: User, member: OrgMember) -> dict[str, object]:
     }
 
 
-def _issue(db: Session, user: User) -> dict[str, object]:
+def _issue(db: Session, user: User, *, mfa: bool = False) -> dict[str, object]:
     m = _membership(db, user)
     role = "admin" if user.is_platform_admin else m.role
-    return {"access_token": access_token(user.id, m.org_id, role), "token_type": "bearer", "user": user_public(user, m)}
+    return {"access_token": access_token(user.id, m.org_id, role, mfa=mfa), "token_type": "bearer",
+            "user": user_public(user, m)}
 
 
 def create_user_with_org(db: Session, email: str, password: str, full_name: str, *, role: str = "owner",
@@ -95,6 +97,8 @@ def create_user_with_org(db: Session, email: str, password: str, full_name: str,
 
 @router.post("/signup", status_code=201)
 def signup(body: SignupIn, request: Request, db: Session = Depends(get_privileged_session)) -> dict[str, object]:
+    if not flags.enabled(db, "signup.open"):
+        raise HTTPException(503, "New sign-ups are paused. Please try again later.")
     email = body.email.lower()
     problems = password_problems(body.password)
     if problems:
@@ -154,7 +158,7 @@ def mfa_verify(body: MfaVerifyIn, request: Request, db: Session = Depends(get_pr
     append(db, "auth.login", actor=str(user.id), actor_email=user.email, org_id=user.default_org_id,
            data={"mfa": True}, ip=client_ip(request))
     db.commit()
-    return _issue(db, user)
+    return _issue(db, user, mfa=True)
 
 
 @router.get("/me")
@@ -162,7 +166,7 @@ def me(ctx: Ctx = Depends(get_ctx)) -> dict[str, object]:
     user = ctx.db.get(User, ctx.user_id)
     member = ctx.db.execute(select(OrgMember).where(OrgMember.user_id == ctx.user_id)).scalar_one()
     assert user is not None
-    return user_public(user, member)
+    return user_public(user, member) | {"session_mfa": ctx.mfa}
 
 
 @router.post("/mfa/setup")

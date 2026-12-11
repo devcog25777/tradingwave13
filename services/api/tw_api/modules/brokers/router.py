@@ -41,6 +41,7 @@ from ...core.db import utcnow
 from ...core.deps import READ, WRITE, Ctx, client_ip, get_session, optional_ctx, require
 from ...core.ids import uuid7
 from ..audit.service import append
+from ..billing import entitlements
 from .models import BrokerAccount
 from .service import (
     account_out,
@@ -181,6 +182,7 @@ def link_account(body: LinkIn, ctx: Ctx = Depends(require(WRITE)),
     )).scalars().first()
     if existing is not None:
         raise HTTPException(409, "An Angel One account is already linked — unlink it first")
+    entitlements.enforce(ctx, "broker_accounts")
 
     acc = BrokerAccount(id=uuid7(), org_id=ctx.org_id, user_id=ctx.user_id, broker=body.broker,
                         client_code_hint=hint, label=body.label, stores_login_secrets=body.remember_login)

@@ -13,6 +13,8 @@ log = logging.getLogger("tw_api")
 _DEV_JWT_SECRET = "dev-only-insecure-jwt-secret-change-me-0123456789"
 # 32 bytes, base64. Dev/test only; production must set DATA_ENCRYPTION_KEY (KMS-managed).
 _DEV_DATA_KEY = "ZGV2LW9ubHktZGF0YS1rZXktMzItYnl0ZXMtbG9uZyE="
+# Format-valid placeholder (Karnataka); production must set the registered GSTIN.
+_DEV_SUPPLIER_GSTIN = "29AAJCT4821K1ZW"
 
 
 class Settings(BaseSettings):
@@ -46,6 +48,24 @@ class Settings(BaseSettings):
     broker_client_local_ip: str = Field("127.0.0.1", alias="BROKER_CLIENT_LOCAL_IP")
     broker_mac_address: str = Field("02:00:00:00:00:01", alias="BROKER_MAC_ADDRESS")
     broker_http_timeout: float = Field(10.0, alias="BROKER_HTTP_TIMEOUT_SECONDS")
+    # --- billing (Phase 10) ------------------------------------------------------
+    # "auto" uses Razorpay when RAZORPAY_KEY_ID + RAZORPAY_KEY_SECRET are set, else the offline mock provider.
+    billing_provider: str = Field("auto", alias="BILLING_PROVIDER")
+    razorpay_key_id: str | None = Field(None, alias="RAZORPAY_KEY_ID")
+    razorpay_key_secret: str | None = Field(None, alias="RAZORPAY_KEY_SECRET")
+    razorpay_webhook_secret: str | None = Field(None, alias="RAZORPAY_WEBHOOK_SECRET")
+    razorpay_base_url: str = Field("https://api.razorpay.com", alias="RAZORPAY_BASE_URL")
+    billing_http_timeout: float = Field(15.0, alias="BILLING_HTTP_TIMEOUT_SECONDS")
+    supplier_legal_name: str = Field("TradingWave Technologies Private Limited", alias="BILLING_SUPPLIER_NAME")
+    supplier_gstin: str = Field(_DEV_SUPPLIER_GSTIN, alias="BILLING_SUPPLIER_GSTIN")
+    supplier_address: str = Field("4th Floor, Prestige Atlanta, 80 Feet Road, Koramangala 1A Block, Bengaluru 560034",
+                                  alias="BILLING_SUPPLIER_ADDRESS")
+    invoice_prefix: str = Field("TW", alias="BILLING_INVOICE_PREFIX")
+    billing_grace_days: int = Field(3, alias="BILLING_GRACE_DAYS")
+    trial_days: int = Field(14, alias="BILLING_TRIAL_DAYS")
+    refund_dual_control_inr: int = Field(10_000, alias="BILLING_REFUND_DUAL_CONTROL_INR")
+    # --- admin (Phase 11) ----------------------------------------------------------
+    admin_require_mfa: bool = Field(True, alias="ADMIN_REQUIRE_MFA")
 
     @property
     def is_production(self) -> bool:
@@ -66,6 +86,14 @@ class Settings(BaseSettings):
                 raise RuntimeError("JWT_SECRET must be at least 32 characters")
             if self.live_trading_enabled:
                 raise RuntimeError("LIVE_TRADING_ENABLED cannot be set before the regulatory gate (Phase 7)")
+            if self.supplier_gstin == _DEV_SUPPLIER_GSTIN:
+                raise RuntimeError("BILLING_SUPPLIER_GSTIN must be set to the registered GSTIN in production")
+            if self.billing_provider == "mock" or not (self.razorpay_key_id and self.razorpay_key_secret
+                                                       and self.razorpay_webhook_secret):
+                raise RuntimeError("Production billing needs RAZORPAY_KEY_ID, RAZORPAY_KEY_SECRET and "
+                                   "RAZORPAY_WEBHOOK_SECRET; the mock provider is for development and tests only")
+            if not self.admin_require_mfa:
+                raise RuntimeError("ADMIN_REQUIRE_MFA cannot be disabled in production")
         elif insecure:
             log.warning("Using development secrets. Never use this configuration outside local development.")
 

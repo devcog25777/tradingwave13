@@ -20,6 +20,8 @@ from wave_core.bars import IST
 
 from ...core.db import utcnow
 from ...core.deps import Ctx
+from ..billing import entitlements
+from ..platform import flags
 from .models import AiUsage
 
 
@@ -55,6 +57,10 @@ def _totals(ctx: Ctx, *, user: bool, since: date) -> dict[str, int]:
 
 def check_quota(ctx: Ctx) -> None:
     """Raise 429 when the user or org has used today's allowance. Org totals are tenant-filtered automatically."""
+    if not flags.enabled(ctx.db, "waveai.enabled"):
+        raise HTTPException(503, "WaveAI is temporarily switched off by the platform team. Your strategies, backtests "
+                                 "and paper deployments are unaffected.")
+    entitlements.enforce(ctx, "ai_requests_per_day")
     lim = limits()
     d = today()
     mine, org = _totals(ctx, user=True, since=d), _totals(ctx, user=False, since=d)

@@ -75,10 +75,11 @@ def create_token(sub: uuid.UUID, *, typ: str, ttl: timedelta, claims: dict[str, 
     return jwt.encode(payload, get_settings().jwt_secret, algorithm=ALGO)
 
 
-def access_token(user_id: uuid.UUID, org_id: uuid.UUID, role: str) -> str:
+def access_token(user_id: uuid.UUID, org_id: uuid.UUID, role: str, *, mfa: bool = False) -> str:
+    """``amr`` records how the session was authenticated; admin mutations require ``mfa`` in it."""
     s = get_settings()
     return create_token(user_id, typ="access", ttl=timedelta(minutes=s.jwt_ttl_minutes),
-                        claims={"org": str(org_id), "role": role})
+                        claims={"org": str(org_id), "role": role, "amr": ["pwd", "mfa"] if mfa else ["pwd"]})
 
 
 def mfa_token(user_id: uuid.UUID) -> str:

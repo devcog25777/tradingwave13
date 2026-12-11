@@ -36,6 +36,7 @@ from wave_core.validator import validate_dsl
 from ...core.db import utcnow
 from ...core.deps import WRITE, Ctx
 from ..backtest import router as backtest_api
+from ..billing import entitlements
 from ..market_data.router import now_ist
 from ..paper import router as paper_api
 from ..strategy import router as strategy_api
@@ -360,7 +361,7 @@ def _prep_create(ctx: Ctx, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
        {"dsl": "validated Strategy DSL", "name": "optional name"}, label="Save draft strategy", prepare=_prep_create)
 def create_draft_strategy(ctx: Ctx, args: dict[str, Any]) -> dict[str, Any]:
     body = strategy_api.StrategyIn(name=args["name"], tags=["waveai", "draft"], dsl=args["dsl"], origin="ai")
-    s = _http(lambda: strategy_api.create_strategy(body, ctx))
+    s = _http(lambda: (entitlements.enforce(ctx, "strategies"), strategy_api.create_strategy(body, ctx))[1])
     return {"strategy": _strategy_brief(s), "ref": f"strategy:{s['id']}"}
 
 
@@ -417,7 +418,7 @@ def start_backtest(ctx: Ctx, args: dict[str, Any]) -> dict[str, Any]:
         strategy_id=uuid.UUID(args["strategy_id"]), start=date.fromisoformat(args["start"]),
         end=date.fromisoformat(args["end"]), capital=Decimal(args["capital"]),
         slippage_bps=Decimal(args["slippage_bps"]), symbol=args.get("symbol"), timeframe=args.get("timeframe"))
-    out = _http(lambda: backtest_api.create_backtest(body, ctx))
+    out = _http(lambda: (entitlements.enforce(ctx, "backtests_per_day"), backtest_api.create_backtest(body, ctx))[1])
     return out | {"ref": f"backtest:{out['id']}"}
 
 
@@ -441,7 +442,7 @@ def _prep_paper(ctx: Ctx, args: dict[str, Any]) -> tuple[dict[str, Any], str]:
 def start_paper_deployment(ctx: Ctx, args: dict[str, Any]) -> dict[str, Any]:
     body = paper_api.DeploymentIn(account_id=uuid.UUID(args["account_id"]), strategy_id=uuid.UUID(args["strategy_id"]),
                                   symbol=args.get("symbol"), timeframe=args.get("timeframe"))
-    out = _http(lambda: paper_api.deploy(body, ctx))
+    out = _http(lambda: (entitlements.enforce(ctx, "paper_deployments"), paper_api.deploy(body, ctx))[1])
     return {"deployment": out, "ref": f"paper_deployment:{out['id']}", "simulated": True}
 
 

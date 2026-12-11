@@ -28,7 +28,9 @@ from wave_core.validator import required_warmup, validate_dsl
 from ...core.config import get_settings
 from ...core.db import utcnow
 from ...core.deps import READ, WRITE, Ctx, require
+from ..billing.entitlements import entitled
 from ..market_data.router import now_ist
+from ..platform import flags
 from ..strategy.models import StrategyVersion
 from ..strategy.router import get_strategy, latest_version
 from .models import PaperAccount, PaperDeployment, PaperOrder
@@ -274,7 +276,9 @@ def account_pnl(account_id: uuid.UUID, ctx: Ctx = Depends(require(READ))) -> dic
 
 
 @router.post("/deployments", status_code=201)
-def deploy(body: DeploymentIn, ctx: Ctx = Depends(require(WRITE))) -> dict[str, Any]:
+def deploy(body: DeploymentIn, ctx: Ctx = Depends(entitled("paper_deployments"))) -> dict[str, Any]:
+    if not flags.enabled(ctx.db, "paper.new_deployments"):
+        raise HTTPException(503, "Starting new paper deployments is paused for maintenance. Running ones continue.")
     a = _account(ctx, body.account_id)
     s = get_strategy(ctx, body.strategy_id)
     v = latest_version(ctx, s)

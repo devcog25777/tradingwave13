@@ -21,6 +21,7 @@ from wave_core.validator import validate_dsl
 from ..core.config import get_settings
 from ..core.db import create_all, init_engine, new_session
 from ..modules.audit.service import append
+from ..modules.billing.service import seed_plans
 from ..modules.identity.models import User
 from ..modules.identity.router import create_user_with_org
 from ..modules.strategy.models import Strategy, StrategyVersion
@@ -63,6 +64,7 @@ def seed() -> None:
         create_all()
     db = new_session(bypass_tenancy=True)
     try:
+        seed_plans(db)
         created = []
         if db.execute(select(User).where(User.email == ADMIN_EMAIL)).scalar_one_or_none() is None:
             pw, generated = _password("SEED_ADMIN_PASSWORD")
