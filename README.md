@@ -131,9 +131,44 @@ Payments go through a provider adapter. With `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SE
 
 `/admin` covers users, subscriptions and revenue, broker and API configuration, feature flags and platform settings, system health, and security and audit. Changes need an MFA-verified admin session and a reason, and each is written to the audit chain with before/after; refunds above ₹10,000 need a second admin. The live-trading switch is shown but locked. Details: [docs/10-admin.md](docs/10-admin.md).
 
+## Public market portal and market-data gateway
+
+The homepage is a market-intelligence portal: sticky navigation with market/platform menus, a kinetic hero, a live ticker,
+**Markets in Motion** (Lightweight Charts™ with 1m–weekly timeframes, volume, EMA, SMA, VWAP, Bollinger, Supertrend, RSI,
+MACD, zoom, crosshair, full screen, search, watchlist), a global overview with sparklines and exchange sessions, gainers/losers
+scanners, news, the economic calendar, insights, platform introduction and CTA. Product detail lives on `/platform` and
+`/platform/{strategy-builder,ai-strategy,backtesting,paper-trading,brokers,risk-management}`; market pages are
+`/markets`, `/stocks`, `/derivatives`, `/commodities`, `/global-markets`, `/crypto`, `/forex`, `/news`, `/calendar`.
+
+**No fabricated data.** The browser only talks to the TradingWave API. Every value carries a status — `live`, `delayed`,
+`stale`, `awaiting_feed` or `offline` — plus its source and time. When no licensed source answers, the value is `null`
+and the UI shows an "Awaiting licensed feed" state. The only illustrative visuals (hero candlesticks, the platform-page
+mock-up) are labelled *Illustrative*.
+
+| Data | Source (no key) | Status | Licensed upgrade (env) |
+|---|---|---|---|
+| Crypto BTC/ETH/SOL/XRP + crypto movers | Coinbase Exchange public API + WebSocket, Kraken fallback | Live | — |
+| FX EUR/USD, GBP/USD, USD/JPY, AUD/USD, USD/INR | ECB reference rates via Frankfurter (daily) | Delayed | `EODHD_API_KEY`, `TWELVEDATA_API_KEY` |
+| NIFTY 50, BANK NIFTY, SENSEX, NIFTY IT/FIN, global indices | — | Awaiting feed | `EODHD_API_KEY`, `TWELVEDATA_API_KEY`, `FINNHUB_API_KEY`, Angel One (`ANGELONE_*` + display permission) |
+| MCX gold, silver, crude | — | Awaiting feed | Angel One SmartAPI (with display permission) |
+| NSE/BSE movers (NIFTY 50 universe) | — | Awaiting feed | EODHD / Twelve Data / Angel One |
+| News | Federal Reserve, ECB, SEC official RSS (headline + link only) | Delayed | `FINNHUB_API_KEY` |
+| Economic calendar | — | Awaiting feed | `FINNHUB_API_KEY` (plan with calendar) or `FMP_API_KEY` |
+| Exchange sessions | Published hours; holidays for NSE/BSE/NFO 2026 and NYSE/Nasdaq 2026–27 | — | add years in `market_gateway/sessions.py` |
+
+API: `GET /api/v1/market/{snapshot,bars,movers,sessions,catalog,health}`, `GET /api/v1/news`, `GET /api/v1/calendar`,
+`WS /api/v1/market/stream`. One upstream Coinbase socket and one polling loop feed every visitor (fan-out with bounded
+queues); snapshots are single-flight cached in Redis when `REDIS_URL` is set (memory otherwise); providers back off
+exponentially on errors and 429s and fall back down `MARKET_PROVIDER_ORDER`. All variables are listed in
+[`.env.example`](.env.example). Display rights for keyed vendors depend on your plan; enable a vendor for public display
+only when it permits that.
+
 ## Live demo (GitHub Pages)
 
-The web front end is published at **https://devcog777.github.io/tradingwave11/**. It is a static build: app pages need a running API, set through the repository variable `NEXT_PUBLIC_API_URL`; without one they show an "API unavailable" banner rather than fake data.
+The web front end is published at **https://devcog25777.github.io/tradingwave13/**. It is a static build that talks to the
+API set through the repository variable `NEXT_PUBLIC_API_URL` (default `https://tradingwave-api.onrender.com/api/v1`).
+The free API host sleeps when idle: the portal shows "Connecting…" while it wakes, then an offline state if it cannot be
+reached — never fake data. The API on Render must be redeployed from this repository for the `/market/*` endpoints to exist.
 
 Diagrams are written in [Mermaid](https://mermaid.js.org/) and render directly on GitHub.
 
