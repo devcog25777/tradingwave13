@@ -49,7 +49,7 @@ export default function Dashboard() {
             : (
               <div className="-mx-5 overflow-x-auto">
                 <table className="table-tw min-w-[560px]">
-                  <thead><tr><th>Strategy</th><th>Symbol</th><th>Status</th><th className="text-right">Net P&L</th><th className="text-right">CAGR</th><th /></tr></thead>
+                  <thead><tr><th>Strategy</th><th>Symbol</th><th>Status</th><th className="!text-right">Net P&L</th><th className="!text-right">CAGR</th><th /></tr></thead>
                   <tbody>
                     {recent.map((b) => (
                       <tr key={b.id} className="hover:bg-raised/40">

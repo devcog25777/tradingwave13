@@ -146,7 +146,7 @@ function Portfolio({ acc, tick, onExpired }: { acc: BrokerAccount; tick: number;
           : !positions.data?.length ? <p className="text-sm text-muted">No open positions today.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-subtle"><th className="py-2">Symbol</th><th>Product</th><th className="text-right">Net qty</th><th className="text-right">Avg</th><th className="text-right">LTP</th><th className="text-right">P&amp;L</th></tr></thead>
+                <thead><tr className="text-left text-xs text-subtle"><th className="py-2">Symbol</th><th>Product</th><th className="!text-right">Net qty</th><th className="!text-right">Avg</th><th className="!text-right">LTP</th><th className="!text-right">P&amp;L</th></tr></thead>
                 <tbody>
                   {positions.data.map((p) => (
                     <tr key={`${p.symbol}-${p.product}`} className="border-t border-line/60">
@@ -166,7 +166,7 @@ function Portfolio({ acc, tick, onExpired }: { acc: BrokerAccount; tick: number;
           : !holdings.data?.length ? <p className="text-sm text-muted">No demat holdings.</p> : (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
-                <thead><tr className="text-left text-xs text-subtle"><th className="py-2">Symbol</th><th className="text-right">Qty</th><th className="text-right">Avg</th><th className="text-right">LTP</th><th className="text-right">P&amp;L</th></tr></thead>
+                <thead><tr className="text-left text-xs text-subtle"><th className="py-2">Symbol</th><th className="!text-right">Qty</th><th className="!text-right">Avg</th><th className="!text-right">LTP</th><th className="!text-right">P&amp;L</th></tr></thead>
                 <tbody>
                   {holdings.data.map((h) => (
                     <tr key={h.symbol} className="border-t border-line/60">

@@ -2,11 +2,12 @@
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  ArrowRight, Blocks, Bot, BrainCircuit, CandlestickChart, Check, FlaskConical, Gauge, LineChart, Lock, PlugZap,
+  ArrowRight, Blocks, Bot, BrainCircuit, CandlestickChart, FlaskConical, Gauge, LineChart, Lock, PlugZap,
   Rocket, ScanSearch, ShieldCheck, SlidersHorizontal, Sparkles, TerminalSquare, Wallet,
 } from "lucide-react";
 import { HeroVisual } from "@/components/marketing/HeroVisual";
 import { SiteFooter, SiteHeader } from "@/components/marketing/SiteChrome";
+import { PricingPlans } from "@/components/marketing/PricingPlans";
 
 const fade = { initial: { opacity: 0, y: 14 }, whileInView: { opacity: 1, y: 0 }, viewport: { once: true, margin: "-60px" }, transition: { duration: 0.5, ease: [0.22, 1, 0.36, 1] } } as const;
 
@@ -36,11 +37,6 @@ const markets = [
   { n: "US equities", s: "coming", india: false }, { n: "EU & Asia", s: "coming", india: false }, { n: "Crypto / FX", s: "per jurisdiction", india: false },
 ];
 
-const plans = [
-  { n: "Starter", p: "TBA", d: "For learning and research", f: ["Visual + AI builder", "Backtests on daily data", "1 paper account"], cta: "Join early access" },
-  { n: "Pro", p: "TBA", d: "For active systematic traders", f: ["Intraday timeframes", "Unlimited backtests", "5 paper deployments", "WaveAI assistant"], cta: "Join early access", hot: true },
-  { n: "Desk", p: "Talk to us", d: "For teams and prop desks", f: ["Multi-account", "Admin & audit exports", "Priority support", "Broker-hosted execution node"], cta: "Contact sales" },
-];
 
 export default function Landing() {
   return (
@@ -161,23 +157,11 @@ export default function Landing() {
           <div className="mx-auto max-w-7xl px-5 md:px-8">
             <motion.div {...fade} className="mx-auto max-w-2xl text-center">
               <div className="label">Pricing</div>
-              <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">Simple plans, announced at launch.</h2>
-              <p className="mt-4 text-muted">Pricing is being finalised. Early-access members get founding rates.</p>
+              <h2 className="mt-3 text-3xl font-semibold tracking-tight md:text-4xl">Start free. Upgrade when you outgrow it.</h2>
+              <p className="mt-4 text-muted">Prices in rupees before 18% GST. Pro and Elite include a 14-day free trial.</p>
             </motion.div>
-            <div className="mt-12 grid gap-4 md:grid-cols-3">
-              {plans.map((p) => (
-                <motion.div key={p.n} {...fade} className={`relative flex flex-col rounded-2xl border p-6 ${p.hot ? "border-accent/60 bg-surface shadow-glow" : "border-line bg-surface"}`}>
-                  {p.hot && <span className="absolute -top-2.5 left-6 rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-bg">Most popular</span>}
-                  <div className="text-sm font-semibold">{p.n}</div>
-                  <div className="mt-4 text-3xl font-semibold tracking-tight">{p.p}</div>
-                  <div className="mt-1 text-sm text-muted">{p.d}</div>
-                  <ul className="mt-6 flex-1 space-y-2.5 text-sm">
-                    {p.f.map((f) => <li key={f} className="flex items-center gap-2"><Check size={14} className="text-accent" />{f}</li>)}
-                  </ul>
-                  <Link href="/signup" className={`${p.hot ? "btn-primary" : "btn-ghost"} mt-8`}>{p.cta}</Link>
-                </motion.div>
-              ))}
-            </div>
+            <div className="mt-10"><PricingPlans compact /></div>
+            <div className="mt-6 text-center"><Link href="/pricing" className="btn-ghost">Full pricing and billing FAQ <ArrowRight size={14} /></Link></div>
           </div>
         </section>
 

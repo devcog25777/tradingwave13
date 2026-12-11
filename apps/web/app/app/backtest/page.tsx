@@ -196,7 +196,7 @@ function TradesTable({ bt }: { bt: Backtest }) {
       {!trades.length ? <p className="text-sm text-muted">No trades were generated for this run.</p> : (
         <div className="-mx-5 overflow-x-auto">
           <table className="table-tw min-w-[820px]">
-            <thead><tr><th>Entry</th><th>Exit</th><th>Side</th><th className="text-right">Qty</th><th className="text-right">Entry ₹</th><th className="text-right">Exit ₹</th><th className="text-right">Charges</th><th className="text-right">P&L</th><th>Reason</th></tr></thead>
+            <thead><tr><th>Entry</th><th>Exit</th><th>Side</th><th className="!text-right">Qty</th><th className="!text-right">Entry ₹</th><th className="!text-right">Exit ₹</th><th className="!text-right">Charges</th><th className="!text-right">P&L</th><th>Reason</th></tr></thead>
             <tbody>
               {rows.map((t, i) => (
                 <tr key={i} className="num text-xs hover:bg-raised/40">

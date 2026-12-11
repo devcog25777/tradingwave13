@@ -1,5 +1,6 @@
 "use client";
-import { AlertCircle, Inbox, Loader2 } from "lucide-react";
+import { useEffect, useRef } from "react";
+import { AlertCircle, Inbox, Loader2, X } from "lucide-react";
 import { cn } from "@/lib/format";
 
 export function Card({ className, children, title, action, ...rest }: Omit<React.HTMLAttributes<HTMLElement>, "title"> & { title?: React.ReactNode; action?: React.ReactNode }) {
@@ -106,4 +107,54 @@ export function Tabs<T extends string>({ value, onChange, items, label }: { valu
 
 export function SyntheticBadge() {
   return <Badge tone="warn">Synthetic data</Badge>;
+}
+
+export function Modal({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const prev = document.activeElement as HTMLElement | null;
+    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    ref.current?.querySelector<HTMLElement>("input, select, textarea, button:not([data-close])")?.focus();
+    return () => { window.removeEventListener("keydown", onKey); prev?.focus(); };
+  }, [open, onClose]);
+  if (!open) return null;
+  return (
+    <div className="fixed inset-0 z-50 grid place-items-center p-4" role="dialog" aria-modal="true" aria-label={title}>
+      <div className="absolute inset-0 bg-bg/75 backdrop-blur-sm" onClick={onClose} />
+      <div ref={ref} className={cn("panel relative max-h-[90vh] w-full overflow-y-auto p-6 shadow-glass", wide ? "max-w-3xl" : "max-w-md")}>
+        <div className="mb-4 flex items-start justify-between gap-4">
+          <h2 className="text-base font-semibold tracking-tight">{title}</h2>
+          <button data-close className="btn-ghost h-7 w-7 !p-0" aria-label="Close" onClick={onClose}><X size={14} /></button>
+        </div>
+        {children}
+        {footer && <div className="mt-6 flex flex-wrap justify-end gap-2">{footer}</div>}
+      </div>
+    </div>
+  );
+}
+
+export function Meter({ label, used, limit, hint }: { label: string; used: number; limit: number | null; hint?: string }) {
+  const pctUsed = limit === null ? 0 : limit === 0 ? 100 : Math.min(100, Math.round((used / limit) * 100));
+  const tone = limit !== null && used >= limit ? "bg-down" : pctUsed >= 80 ? "bg-warn" : "bg-accent";
+  return (
+    <div>
+      <div className="flex items-baseline justify-between gap-3 text-sm">
+        <span className="text-muted">{label}</span>
+        <span className="num text-xs"><span className="font-semibold text-fg">{used.toLocaleString("en-IN")}</span>
+          <span className="text-subtle"> / {limit === null ? "Unlimited" : limit.toLocaleString("en-IN")}</span></span>
+      </div>
+      <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised" role="progressbar" aria-label={label}
+        aria-valuemin={0} aria-valuemax={limit ?? undefined} aria-valuenow={used}>
+        <div className={cn("h-full rounded-full transition-[width]", limit === null ? "bg-accent/40" : tone)} style={{ width: `${limit === null ? 8 : pctUsed}%` }} />
+      </div>
+      {hint && <p className="mt-1 text-[11px] text-subtle">{hint}</p>}
+    </div>
+  );
+}
+
+export function StatusDot({ status }: { status: "ok" | "degraded" | "down" | "not_configured" | string }) {
+  const c = status === "ok" ? "bg-up" : status === "degraded" ? "bg-warn" : status === "down" ? "bg-down" : "bg-subtle";
+  return <span className={cn("inline-block h-2 w-2 shrink-0 rounded-full", c)} aria-hidden />;
 }

@@ -11,6 +11,7 @@ export interface User {
   mfa_enrolled: boolean;
   org_id?: string | null;
   role: Role;
+  session_mfa?: boolean;
 }
 export interface AuthOk { access_token: string; user: User }
 export interface MfaChallenge { mfa_required: true; mfa_token: string }
@@ -149,9 +150,117 @@ export interface BrokerHolding { symbol: string; isin?: string | null; qty: numb
 export interface AuditEntry { id: string | number; ts?: string; created_at?: string; actor?: string; action: string; target?: string; hash?: string; [k: string]: unknown }
 export interface AdminStats { [k: string]: number | string }
 
+/* Billing (Phase 10). Amounts are integers in minor units (paise / cents). */
+export type Feature = "strategies" | "backtests_per_day" | "paper_deployments" | "ai_requests_per_day" | "broker_accounts";
+export type Interval = "month" | "year";
+export type Currency = "INR" | "USD";
+export interface PlanInfo {
+  code: string; name: string; rank: number; tagline: string; prices: Record<string, Record<Interval, number>>;
+  limits: Record<Feature, number | null>; highlights: string[]; trial_days: number; contact_sales: boolean;
+}
+export interface UsageRow { feature: Feature; label: string; limit: number | null; used: number; remaining: number | null; over_limit: boolean; resets: "daily" | null }
+export type SubscriptionStatus = "pending" | "trialing" | "active" | "past_due" | "cancelled" | "expired";
+export interface Subscription {
+  id: string; plan_code: string; interval: Interval; currency: Currency; status: SubscriptionStatus;
+  current_period_start: string | null; current_period_end: string | null; trial_end: string | null; grace_until: string | null;
+  cancel_at_period_end: boolean; pending_plan_code: string | null; pending_interval: Interval | null; credit_minor: number;
+  autopay: boolean; provider: string; cancel_reason: string | null; created_at: string | null; ended_at: string | null;
+  org_id?: string; org_name?: string | null; owner_email?: string | null;
+}
+export interface InvoiceLine { description: string; sac: string; amount_minor: number }
+export interface Invoice {
+  id: string; invoice_no: string | null; financial_year: string | null; kind: "signup" | "trial_conversion" | "renewal" | "proration";
+  status: "open" | "paid" | "void" | "refunded" | "partially_refunded"; plan_code: string; interval: Interval;
+  period_start: string | null; period_end: string | null; currency: Currency; lines: InvoiceLine[];
+  subtotal_minor: number; credit_applied_minor: number; taxable_minor: number; cgst_minor: number; sgst_minor: number; igst_minor: number;
+  tax_minor: number; total_minor: number; refunded_minor: number; tax_regime: "intra_state" | "inter_state" | "export_lut";
+  sac_code: string; place_of_supply: string | null; place_of_supply_state: string | null;
+  customer: Record<string, string | null>; supplier: Record<string, string | null>; provider: string; payment_id: string | null;
+  payment_method: string | null; last_payment_error: string | null; created_at: string; due_at: string | null; paid_at: string | null;
+  org_id?: string; org_name?: string | null; refundable_minor?: number;
+}
+export interface BillingProfile {
+  legal_name: string; email: string; phone: string | null; gstin: string | null; address: string | null; state_code: string | null;
+  state: string | null; country_code: string; currency: Currency; trial_used: boolean;
+}
+export interface Checkout {
+  invoice_id: string; provider: "razorpay" | "mock" | string; mode: "mock" | "test" | "live"; key_id: string | null; order_id: string;
+  amount_minor: number; currency: Currency; name: string; description: string; prefill: { name: string; email: string; contact: string };
+}
+export interface BillingSummary {
+  plan: string; plan_name: string; usage: UsageRow[]; subscription: Subscription | null; open_invoice: Invoice | null;
+  profile: BillingProfile | null; can_manage: boolean; checkout_enabled: boolean; provider: { name: string; mode: string; key_id: string | null };
+}
+export interface PlanChange {
+  type: "upgrade" | "downgrade" | "trial_switch" | "cancel_trial" | "cancel"; effective_at?: string; credit_minor?: number; charge_minor?: number;
+  carried_credit_minor?: number; taxable_minor?: number; tax_minor?: number; total_minor?: number; currency?: Currency;
+  prorated_fraction?: number; new_period_end?: string | null;
+}
+export interface BillingResult { subscription: Subscription | null; checkout: Checkout | null; change?: PlanChange; invoice?: Invoice }
+export interface PlanLimitDetail { code: "plan_limit"; message: string; feature: Feature; limit: number; used: number; plan: string; upgrade_to: string | null }
+
+/* Super admin (Phase 11) */
+export interface AdminUser {
+  id: string; email: string; full_name: string; mfa_enrolled: boolean; org_id: string; org_name: string; role: string; org_role: string;
+  is_platform_admin: boolean; is_active: boolean; status: "active" | "suspended"; plan: string | null; created_at: string | null; last_login_at: string | null;
+}
+export interface AdminUserDetail extends AdminUser {
+  org_type: string; country_code: string; subscription: Subscription | null; usage: UsageRow[];
+  broker_accounts: { broker: string; status: string; client_code: string }[]; recent_events: AuditEntry[];
+}
+export interface BillingOverview {
+  currency: "INR"; mrr_minor: number; arr_minor: number; mrr_by_currency: Record<string, number>; paying_subscriptions: number;
+  paying_by_plan: Record<string, number>; status_counts: Record<string, number>; plan_mix: Record<string, number>; organisations: number;
+  last_30_days: { collected_minor: number; taxable_minor: number; gst_minor: number; refunded_minor: number; churned: Record<string, number> };
+  outstanding_minor: number; past_due: number; refunds_awaiting_approval: number;
+  provider: { name: string; mode: string; public_key: string | null; webhook_configured: boolean };
+}
+export interface Refund {
+  id: string; invoice_id: string; invoice_no: string | null; org_id: string; amount_minor: number; currency: Currency; reason: string;
+  status: "pending_approval" | "processing" | "processed" | "failed" | "rejected"; credit_note_no: string | null; provider_refund_id: string | null;
+  requested_by: string; approved_by: string | null; error: string | null; created_at: string; decided_at: string | null;
+}
+export interface WebhookLog { id: string; provider: string; event_id: string; event_type: string; status: string; detail: string | null; org_id: string | null; received_at: string }
+export interface FeatureFlag { key: string; label: string; description: string; default: boolean; enabled: boolean; locked: boolean; locked_reason: string | null; updated_by: string | null; updated_at: string | null }
+export interface PlatformSetting { key: string; label: string; description: string; value: number; default: number; min: number; max: number; unit: string; updated_by: string | null; updated_at: string | null }
+export interface FlagsResponse { flags: FeatureFlag[]; settings: PlatformSetting[] }
+export interface AdminConfig {
+  environment: string;
+  live_trading: { enabled: false; env_value: boolean; locked: true; reason: string };
+  brokers: (BrokerManifest & { id: string; status?: string; account_linking?: boolean; accounts: Record<string, number>; docs_url?: string; adapter_version?: string })[];
+  broker_gateway: { client_public_ip: string; client_local_ip: string; mac_address: string; http_timeout_seconds: number; static_ip_registered: boolean; credential_key_id: string };
+  payments: { provider: string; mode: string; key_id: string | null; webhook_secret_configured: boolean; details: Record<string, string>; supplier_gstin: string; invoice_prefix: string };
+  ai_providers: { chain: AiProvider[]; configured: number };
+  api: { prefix: string; cors_origins: string[]; rate_limit_per_minute: number; auth_rate_limit_per_minute: number; jwt_ttl_minutes: number; redis: string; admin_require_mfa: boolean };
+}
+export interface ServiceHealth { id: string; name: string; status: "ok" | "degraded" | "down" | "not_configured"; detail?: string; latency_ms?: number }
+export interface SystemStatus {
+  checked_at: string; env: string; version: string; uptime_seconds: number | null; services: ServiceHealth[];
+  jobs: {
+    backtests: { by_status: Record<string, number>; last_24h: Record<string, number>; p95_runtime_seconds: number | null; queued: number };
+    paper_deployments: Record<string, number>; ai: { pending_confirmations: number; requests_today: number };
+    broker_sessions: Record<string, number>; billing: { webhooks_24h: Record<string, number>; past_due: number; open_invoices: number };
+    audit: { events: number; last_event_at: string | null };
+  };
+}
+export interface SecuritySummary {
+  window_hours: number; logins: number; failed_logins: number; mfa_failures: number; admin_actions: number; denied_ai_tools: number; live_gate_hits: number;
+  top_failed_emails: { email: string; count: number }[]; top_failed_ips: { ip: string; count: number }[];
+  users: { total: number; suspended: number; mfa_enrolled: number; admins: number; admins_without_mfa: number };
+}
+export interface AuditSearch { items: AuditEntry[]; next_before_seq: number | null }
+
 /* ----------------------------- Errors ----------------------------- */
 export class ApiError extends Error {
   constructor(public status: number, message: string, public body?: unknown) { super(message); }
+  /** Structured detail when the API returned an object, e.g. a 402 plan limit. */
+  get detail(): Record<string, unknown> | null {
+    const d = this.body && typeof this.body === "object" ? (this.body as { detail?: unknown }).detail : null;
+    return d && typeof d === "object" && !Array.isArray(d) ? (d as Record<string, unknown>) : null;
+  }
+}
+export function planLimit(e: unknown): PlanLimitDetail | null {
+  return e instanceof ApiError && e.status === 402 && e.detail?.code === "plan_limit" ? (e.detail as unknown as PlanLimitDetail) : null;
 }
 export class ApiUnreachableError extends Error {
   constructor() { super(`TradingWave API is unreachable at ${API_URL}`); }
@@ -186,6 +295,7 @@ function detailToMessage(body: unknown, fallback: string): string {
   if (body && typeof body === "object" && "detail" in body) {
     const d = (body as { detail: unknown }).detail;
     if (typeof d === "string") return d;
+    if (d && typeof d === "object" && "message" in d) return String((d as { message: unknown }).message);
     if (Array.isArray(d)) return d.map((x) => (x && typeof x === "object" && "msg" in x ? String((x as { msg: unknown }).msg) : String(x))).join("; ");
   }
   return fallback;
@@ -214,7 +324,10 @@ export async function request<T>(path: string, init: RequestInit & { json?: unkn
       tokenStore.set(null);
       window.dispatchEvent(new Event("tw:unauthorized"));
     }
-    throw new ApiError(res.status, detailToMessage(data, `Request failed (${res.status})`), data);
+    const err = new ApiError(res.status, detailToMessage(data, `Request failed (${res.status})`), data);
+    const limit = planLimit(err);
+    if (limit && typeof window !== "undefined") window.dispatchEvent(new CustomEvent("tw:plan-limit", { detail: limit }));
+    throw err;
   }
   return data as T;
 }
@@ -368,9 +481,56 @@ export const api = {
     verify: () => request<{ ok: boolean; length: number }>("/audit/verify"),
   },
 
+  billing: {
+    plans: () => request<{ plans: PlanInfo[]; features: Record<Feature, string>; tax: { rate_pct: number; sac: string; note: string } }>("/billing/plans"),
+    states: () => request<{ code: string; name: string }[]>("/billing/states"),
+    summary: () => request<BillingSummary>("/billing/summary"),
+    profile: () => request<BillingProfile>("/billing/profile"),
+    saveProfile: (b: Partial<BillingProfile>) => request<BillingProfile>("/billing/profile", { method: "PUT", json: b }),
+    subscribe: (b: { plan_code: string; interval: Interval; trial?: boolean }) => request<BillingResult>("/billing/subscribe", { method: "POST", json: b }),
+    preview: (b: { plan_code: string; interval: Interval }) => request<PlanChange>("/billing/preview", { method: "POST", json: b }),
+    change: (b: { plan_code: string; interval: Interval }) => request<BillingResult>("/billing/change", { method: "POST", json: b }),
+    cancel: (immediate = false) => request<BillingResult>("/billing/cancel", { method: "POST", json: { immediate } }),
+    resume: () => request<BillingResult>("/billing/resume", { method: "POST" }),
+    invoices: async () => list<Invoice>(await request<unknown>("/billing/invoices")),
+    invoice: (id: string) => request<Invoice>(`/billing/invoices/${encodeURIComponent(id)}`),
+    payInvoice: (id: string) => request<{ checkout: Checkout }>(`/billing/invoices/${encodeURIComponent(id)}/pay`, { method: "POST" }),
+    confirm: (b: { invoice_id: string; razorpay_order_id: string; razorpay_payment_id: string; razorpay_signature: string }) =>
+      request<{ status: "paid" | "processing"; invoice?: Invoice; subscription?: Subscription; message?: string }>("/billing/payments/confirm", { method: "POST", json: b }),
+    mockCheckout: (b: { order_id: string; method: "upi" | "card" | "netbanking"; outcome: "captured" | "failed" }) =>
+      request<{ razorpay_order_id?: string; razorpay_payment_id?: string; razorpay_signature?: string; error?: { description: string; metadata: { order_id: string; payment_id: string } } }>(
+        "/billing/mock/checkout", { method: "POST", json: b }),
+  },
+
   admin: {
-    users: async () => list<User & { created_at?: string }>(await request<unknown>("/admin/users")),
+    users: async (p: { q?: string; status?: string; role?: string } = {}) => list<AdminUser>(await request<unknown>(`/admin/users${qs(p)}`)),
+    user: (id: string) => request<AdminUserDetail>(`/admin/users/${encodeURIComponent(id)}`),
+    suspend: (id: string, reason: string) => request<AdminUser>(`/admin/users/${encodeURIComponent(id)}/suspend`, { method: "POST", json: { reason } }),
+    reactivate: (id: string, reason: string) => request<AdminUser>(`/admin/users/${encodeURIComponent(id)}/reactivate`, { method: "POST", json: { reason } }),
+    setRole: (id: string, role: string, reason: string) => request<AdminUser>(`/admin/users/${encodeURIComponent(id)}/role`, { method: "POST", json: { role, reason } }),
+    mfaReset: (id: string, reason: string) => request<AdminUser>(`/admin/users/${encodeURIComponent(id)}/mfa-reset`, { method: "POST", json: { reason } }),
     stats: () => request<AdminStats>("/admin/stats"),
+    billingOverview: () => request<BillingOverview>("/admin/billing/overview"),
+    subscriptions: async (p: { status?: string; plan?: string } = {}) => list<Subscription>(await request<unknown>(`/admin/billing/subscriptions${qs(p)}`)),
+    cancelSubscription: (id: string, reason: string, immediate: boolean) =>
+      request<BillingResult>(`/admin/billing/subscriptions/${encodeURIComponent(id)}/cancel`, { method: "POST", json: { reason, immediate } }),
+    invoices: async (p: { status?: string; q?: string } = {}) => list<Invoice>(await request<unknown>(`/admin/billing/invoices${qs(p)}`)),
+    refund: (invoiceId: string, reason: string, amount_minor?: number) =>
+      request<Refund>(`/admin/billing/invoices/${encodeURIComponent(invoiceId)}/refund`, { method: "POST", json: { reason, amount_minor } }),
+    refunds: async (status = "") => list<Refund>(await request<unknown>(`/admin/billing/refunds${qs({ status })}`)),
+    decideRefund: (id: string, approve: boolean, reason: string) =>
+      request<Refund>(`/admin/billing/refunds/${encodeURIComponent(id)}/${approve ? "approve" : "reject"}`, { method: "POST", json: { reason } }),
+    runCycle: (reason: string) => request<{ result: Record<string, number>; ran_at: string }>("/admin/billing/run-cycle", { method: "POST", json: { reason } }),
+    webhooks: async () => list<WebhookLog>(await request<unknown>("/admin/billing/webhooks")),
+    config: () => request<AdminConfig>("/admin/config"),
+    flags: () => request<FlagsResponse>("/admin/flags"),
+    setFlag: (key: string, enabled: boolean, reason: string) => request<FlagsResponse>(`/admin/flags/${encodeURIComponent(key)}`, { method: "PUT", json: { enabled, reason } }),
+    setSetting: (key: string, value: number, reason: string) => request<FlagsResponse>(`/admin/settings/${encodeURIComponent(key)}`, { method: "PUT", json: { value, reason } }),
+    system: () => request<SystemStatus>("/admin/system"),
+    security: () => request<SecuritySummary>("/admin/security"),
+    audit: (p: { actor?: string; action?: string; entity?: string; org_id?: string; since?: string; until?: string; before_seq?: number; limit?: number } = {}) =>
+      request<AuditSearch>(`/admin/audit${qs(p)}`),
+    verifyAudit: () => request<{ ok: boolean; length: number; broken_at?: number; head?: string; verified_at: string }>("/admin/audit/verify", { method: "POST" }),
   },
 };
 

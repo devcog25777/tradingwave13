@@ -3,15 +3,17 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
-  Bot, Building2, CandlestickChart, ChevronsLeft, FlaskConical, LayoutDashboard, LogOut, Menu, PlugZap, ScrollText,
-  Settings, Shield, Users, Wallet, Workflow, X,
+  Activity, Bot, Building2, CandlestickChart, ChevronsLeft, CreditCard, FlaskConical, LayoutDashboard, LogOut, Menu,
+  PlugZap, ScrollText, Settings, Shield, SlidersHorizontal, Users, Wallet, Workflow, Wrench, X,
 } from "lucide-react";
 import { Logo, LogoMark } from "./Logo";
 import { ThemeToggle } from "./ThemeToggle";
 import { ApiBanner } from "./ApiBanner";
 import { useAuth } from "@/lib/auth";
+import { api } from "@/lib/api";
 import { cn } from "@/lib/format";
 import { Loading } from "./ui";
+import { PlanLimitToast } from "./billing/PlanLimitToast";
 
 const appNav = [
   { group: "Workspace", items: [
@@ -25,13 +27,22 @@ const appNav = [
     { href: "/app/brokers", label: "Brokers", icon: PlugZap },
     { href: "/app/waveai", label: "WaveAI", icon: Bot },
   ] },
-  { group: "Account", items: [{ href: "/app/settings", label: "Settings", icon: Settings }] },
+  { group: "Account", items: [
+    { href: "/app/billing", label: "Plan & billing", icon: CreditCard },
+    { href: "/app/settings", label: "Settings", icon: Settings },
+  ] },
 ];
 const adminNav = [
   { group: "Administration", items: [
     { href: "/admin", label: "Overview", icon: Building2, exact: true },
     { href: "/admin/users", label: "Users", icon: Users },
-    { href: "/admin/audit", label: "Audit log", icon: ScrollText },
+    { href: "/admin/billing", label: "Subscriptions & billing", icon: CreditCard },
+  ] },
+  { group: "Platform", items: [
+    { href: "/admin/config", label: "Brokers & APIs", icon: Wrench },
+    { href: "/admin/flags", label: "Flags & settings", icon: SlidersHorizontal },
+    { href: "/admin/system", label: "System health", icon: Activity },
+    { href: "/admin/audit", label: "Security & audit", icon: ScrollText },
   ] },
   { group: "Return", items: [{ href: "/app", label: "Back to app", icon: LayoutDashboard, exact: true }] },
 ];
@@ -42,6 +53,11 @@ export function AppShell({ children, admin = false }: { children: React.ReactNod
   const pathname = usePathname() || "/";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
+  const [plan, setPlan] = useState<{ code: string; name: string; tight: boolean } | null>(null);
+  useEffect(() => {
+    if (admin || status !== "authed") return;
+    api.billing.summary().then((b) => setPlan({ code: b.plan, name: b.plan_name, tight: b.usage.some((u) => u.limit !== null && u.used >= u.limit) })).catch(() => setPlan(null));
+  }, [admin, status, pathname]);
 
   useEffect(() => {
     if (status === "anon") router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -93,6 +109,12 @@ export function AppShell({ children, admin = false }: { children: React.ReactNod
           </div>
         </div>
       )}
+      {!compact && plan && (
+        <Link href="/app/billing" className="mb-2 flex items-center justify-between rounded-lg border border-line/70 px-2.5 py-1.5 text-xs transition hover:border-accent/50">
+          <span className="text-muted">{plan.name} plan</span>
+          {plan.code === "free" || plan.tight ? <span className="font-medium text-accent">Upgrade</span> : <span className="text-subtle">Manage</span>}
+        </Link>
+      )}
       <button onClick={() => { logout(); router.replace("/login"); }} className={cn("btn w-full justify-start text-muted hover:bg-raised hover:text-fg", compact && "justify-center")} aria-label="Sign out">
         <LogOut size={15} />{!compact && "Sign out"}
       </button>
@@ -129,6 +151,7 @@ export function AppShell({ children, admin = false }: { children: React.ReactNod
         </div>
       )}
 
+      <PlanLimitToast />
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-line/60 bg-bg/70 px-4 backdrop-blur-xl md:px-6">
           <button className="btn-ghost h-9 w-9 !p-0 lg:hidden" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={16} /></button>
@@ -142,6 +165,13 @@ export function AppShell({ children, admin = false }: { children: React.ReactNod
           <div className="ml-auto flex items-center gap-2"><ThemeToggle /></div>
         </header>
         <ApiBanner />
+        {admin && user?.role === "admin" && !user.session_mfa && (
+          <div role="status" className="flex flex-wrap items-center gap-2 border-b border-warn/30 bg-warn/10 px-4 py-2 text-sm">
+            <Shield size={15} className="text-warn" aria-hidden />
+            <span><strong className="font-semibold">Read-only session.</strong> Admin changes need a session verified with MFA.{" "}
+              {user.mfa_enrolled ? "Sign out and sign in again with your authenticator code." : <>Enable MFA in <Link className="text-accent hover:underline" href="/app/settings">Settings</Link>, then sign in again.</>}</span>
+          </div>
+        )}
         <main id="main" className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 md:px-6 md:py-8">
           {admin && user?.role !== "admin" ? (
             <div className="panel p-8 text-center">

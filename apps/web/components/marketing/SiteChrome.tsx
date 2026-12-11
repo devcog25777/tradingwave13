@@ -10,7 +10,7 @@ const nav = [
   { href: "/#flow", label: "Platform" },
   { href: "/#modules", label: "Modules" },
   { href: "/#markets", label: "Markets" },
-  { href: "/#pricing", label: "Pricing" },
+  { href: "/pricing", label: "Pricing" },
   { href: "/#compliance", label: "Compliance" },
 ];
 
@@ -66,7 +66,7 @@ export function SiteFooter() {
         </div>
         {[
           ["Platform", [["Strategy Builder", "/#modules"], ["Backtesting", "/#modules"], ["Paper Trading", "/#modules"], ["WaveAI", "/#modules"]]],
-          ["Company", [["Pricing", "/#pricing"], ["Compliance", "/#compliance"], ["Markets", "/#markets"]]],
+          ["Company", [["Pricing", "/pricing"], ["Compliance", "/#compliance"], ["Markets", "/#markets"]]],
           ["Account", [["Sign in", "/login"], ["Create account", "/signup"], ["Open app", "/app"]]],
         ].map(([h, links]) => (
           <div key={h as string}>

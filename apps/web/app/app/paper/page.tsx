@@ -95,7 +95,7 @@ export default function PaperPage() {
                 {deployments.loading ? <Loading /> : deployments.error ? <ErrorBox message={deployments.error} onRetry={deployments.reload} /> : !accDeps.length ? <p className="text-sm text-muted">No deployments on this account.</p> : (
                   <div className="-mx-5 overflow-x-auto">
                     <table className="table-tw min-w-[640px]">
-                      <thead><tr><th>Strategy</th><th>Symbol</th><th>TF</th><th>Status</th><th>Clock</th><th className="text-right">Actions</th></tr></thead>
+                      <thead><tr><th>Strategy</th><th>Symbol</th><th>TF</th><th>Status</th><th>Clock</th><th className="!text-right">Actions</th></tr></thead>
                       <tbody>
                         {accDeps.map((d: Deployment) => {
                           const running = !["stopped", "completed", "failed"].includes(d.status);
@@ -148,14 +148,14 @@ function AccountDetail({ account }: { account: PaperAccount }) {
       <Card title={<Tabs label="Account book" value={tab} onChange={setTab} items={[{ id: "positions", label: `Positions (${positions.length})` }, { id: "orders", label: `Orders (${orders.length})` }]} />}>
         {tab === "positions" ? (!positions.length ? <p className="text-sm text-muted">No open positions.</p> : (
           <div className="-mx-5 overflow-x-auto"><table className="table-tw min-w-[520px]">
-            <thead><tr><th>Symbol</th><th className="text-right">Qty</th><th className="text-right">Avg</th><th className="text-right">LTP</th><th className="text-right">Unrealised</th></tr></thead>
+            <thead><tr><th>Symbol</th><th className="!text-right">Qty</th><th className="!text-right">Avg</th><th className="!text-right">LTP</th><th className="!text-right">Unrealised</th></tr></thead>
             <tbody>{positions.map((p, i) => (
               <tr key={i} className="num"><td className="font-sans font-medium">{p.symbol}</td><td className="text-right">{p.qty}</td><td className="text-right">{num(p.avg_price)}</td><td className="text-right">{num(p.ltp)}</td>
                 <td className={`text-right ${signClass(p.unrealized_pnl)}`}>{num(p.unrealized_pnl)}</td></tr>
             ))}</tbody></table></div>
         )) : (!orders.length ? <p className="text-sm text-muted">No orders yet. Use Step on a running deployment to advance the simulated clock.</p> : (
           <div className="-mx-5 max-h-96 overflow-auto"><table className="table-tw min-w-[560px]">
-            <thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th className="text-right">Qty</th><th className="text-right">Price</th><th>Status</th></tr></thead>
+            <thead><tr><th>Time</th><th>Symbol</th><th>Side</th><th className="!text-right">Qty</th><th className="!text-right">Price</th><th>Status</th></tr></thead>
             <tbody>{orders.slice().reverse().map((o) => (
               <tr key={o.id} className="num text-xs"><td>{dt(o.ts ?? o.created_at)}</td><td className="font-sans">{o.symbol}</td>
                 <td><Badge tone={/buy|long/i.test(o.side) ? "up" : "down"}>{o.side}</Badge></td><td className="text-right">{o.qty}</td><td className="text-right">{num(o.price)}</td><td className="font-sans text-muted">{o.status}</td></tr>
