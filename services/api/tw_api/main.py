@@ -33,6 +33,7 @@ from .modules.billing.service import seed_plans
 from .modules.brokers.router import router as brokers_router
 from .modules.identity.router import router as identity_router
 from .modules.market_data.router import router as market_data_router
+from .modules.market_gateway.router import router as market_gateway_router
 from .modules.paper.router import router as paper_router
 from .modules.strategy.router import router as strategy_router
 
@@ -52,7 +53,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         title="TradingWave API",
         version=__version__,
         description=(
-            "Market data is **synthetic**; broker accounts (Angel One) link **read-only**; live trading is **disabled** "
+            "Strategy/backtest market data is **synthetic**; the public market gateway (/market/*, /news, /calendar) serves real provider data only, labelled live/delayed, or an explicit awaiting-feed state; broker accounts (Angel One) link **read-only**; live trading is **disabled** "
             "(403) pending the regulatory gate; "
             "WaveAI agents use an LLM only when a provider key is configured server-side, otherwise rule-based; "
             "AI tools are read-only except confirmed drafts, backtests and paper deployments."
@@ -90,7 +91,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             "engine": ENGINE_VERSION,
             "db": "ok" if db_ok else "unavailable",
             "env": settings.env,
-            "market_data": "synthetic",
+            "market_data": "synthetic",  # strategy/backtest bars; the public portal uses the market gateway below
+            "market_gateway": "/market/health",
             "live_trading": False,
             "broker_accounts": "read-only",
             "ai": "llm" if ai_gateway.configured() else "rule-based",
@@ -99,7 +101,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.add_api_route("/health", health, methods=["GET"], tags=["health"], include_in_schema=False)
     app.add_api_route(f"{settings.api_prefix}/health", health, methods=["GET"], tags=["health"])
 
-    for r in (identity_router, strategy_router, market_data_router, backtest_router, paper_router, brokers_router,
+    for r in (identity_router, strategy_router, market_data_router, market_gateway_router, backtest_router, paper_router, brokers_router,
               ai_router, billing_router, audit_router, admin_router):
         app.include_router(r, prefix=settings.api_prefix)
     return app
